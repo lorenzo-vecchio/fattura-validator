@@ -11,6 +11,22 @@ changes cite the official SdI control code and the source document.
 
 ### Added
 
+* **E2.3 — Typed FSM10 simplified-invoice model.** A separate typed tree for
+  `FatturaElettronicaSemplificata` verified against the vendored official
+  `Schema VFSM10` v1.0.2 (SHA-256 recorded in
+  `crates/fattura-core/data/xsd/SOURCES.md`): FSM-only header shapes
+  (`CedentePrestatore` without `DatiAnagrafici`/`Anagrafica`,
+  `CessionarioCommittente` split into `IdentificativiFiscali` and
+  `AltriDatiIdentificativi`, no `ContattiTrasmittente`, no header tax
+  representative or intermediary), `BolloVirtuale` directly under
+  `DatiGeneraliDocumento`, `DatiFatturaRettificata`, repeating
+  `DatiBeniServizi` blocks with `DatiIVA`, and attachments; no ordinary-only
+  correlated documents, transport, vehicle or payment blocks. `parse_semplificata`
+  builds the model, `parse_any` dispatches on the root, and using the wrong
+  schema is an explicit `ModelError::FormatMismatch` (never a generic malformed
+  parse). Every `[?]` marker of `P1 §6.1` is resolved with the XSD line
+  evidence in [`docs/fsm10-tree.md`](docs/fsm10-tree.md). Coverage stays 100%
+  lines/regions/functions.
 * **E2.2 — Typed FPA12/FPR12 document model.** A streaming, one-pass builder over the E2.1
   reader produces the complete element tree of `P1 §6`: header (transmission, seller, tax
   representatives, buyer, intermediary), body (document data, correlated documents, SAL,

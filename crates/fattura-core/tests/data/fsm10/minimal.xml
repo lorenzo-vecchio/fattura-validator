@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic minimal FSM10 fixture for E2.3. See README.md in this folder. -->
+<p:FatturaElettronicaSemplificata versione="FSM10"
+    xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.0">
+  <FatturaElettronicaHeader>
+    <DatiTrasmissione>
+      <IdTrasmittente>
+        <IdPaese>IT</IdPaese>
+        <IdCodice>01234567890</IdCodice>
+      </IdTrasmittente>
+      <ProgressivoInvio>00001</ProgressivoInvio>
+      <FormatoTrasmissione>FSM10</FormatoTrasmissione>
+      <CodiceDestinatario>ABC1234</CodiceDestinatario>
+    </DatiTrasmissione>
+    <CedentePrestatore>
+      <IdFiscaleIVA>
+        <IdPaese>IT</IdPaese>
+        <IdCodice>01234567890</IdCodice>
+      </IdFiscaleIVA>
+      <Denominazione>Fornitore Semplificato</Denominazione>
+      <Sede>
+        <Indirizzo>Via Roma 1</Indirizzo>
+        <CAP>00100</CAP>
+        <Comune>Roma</Comune>
+        <Nazione>IT</Nazione>
+      </Sede>
+      <RegimeFiscale>RF01</RegimeFiscale>
+    </CedentePrestatore>
+    <CessionarioCommittente>
+      <IdentificativiFiscali>
+        <CodiceFiscale>RSSMRA80A01H501U</CodiceFiscale>
+      </IdentificativiFiscali>
+      <AltriDatiIdentificativi>
+        <Denominazione>Cliente Privato</Denominazione>
+        <Sede>
+          <Indirizzo>Via Milano 2</Indirizzo>
+          <CAP>20100</CAP>
+          <Comune>Milano</Comune>
+          <Nazione>IT</Nazione>
+        </Sede>
+      </AltriDatiIdentificativi>
+    </CessionarioCommittente>
+  </FatturaElettronicaHeader>
+  <FatturaElettronicaBody>
+    <DatiGenerali>
+      <DatiGeneraliDocumento>
+        <TipoDocumento>TD07</TipoDocumento>
+        <Divisa>EUR</Divisa>
+        <Data>2026-12-20</Data>
+        <Numero>1/2026</Numero>
+      </DatiGeneraliDocumento>
+    </DatiGenerali>
+    <DatiBeniServizi>
+      <Descrizione>Consulenza</Descrizione>
+      <Importo>100.00</Importo>
+      <DatiIVA>
+        <Imposta>22.00</Imposta>
+        <Aliquota>22.00</Aliquota>
+      </DatiIVA>
+    </DatiBeniServizi>
+  </FatturaElettronicaBody>
+</p:FatturaElettronicaSemplificata>

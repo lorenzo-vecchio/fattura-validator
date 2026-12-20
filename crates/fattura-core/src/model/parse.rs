@@ -19,10 +19,18 @@
 use std::borrow::Cow;
 
 use crate::num::{Amount, Rate};
-use crate::xml::{Element, EntityRef, Event, Limits, Reader};
+use crate::xml::{Element, EntityRef, Event, Limits, Reader, RootKind};
 
 use super::date::CivilDate;
 use super::error::ModelError;
+use super::semplificata::{
+    SemplificataAltriDatiIdentificativi, SemplificataBody, SemplificataCedentePrestatore,
+    SemplificataCessionarioCommittente, SemplificataDatiBeniServizi,
+    SemplificataDatiFatturaRettificata, SemplificataDatiGenerali,
+    SemplificataDatiGeneraliDocumento, SemplificataDatiIva, SemplificataDatiTrasmissione,
+    SemplificataDocument, SemplificataHeader, SemplificataIdentificativiFiscali,
+    SemplificataRappresentanteFiscale,
+};
 use super::structs::{
     Allegati, AltriDatiGestionali, Anagrafica, Body, CedentePrestatore, CessionarioCommittente,
     CodiceArticolo, Contatti, DatiAnagrafici, DatiAnagraficiVettore, DatiBeniServizi, DatiBollo,
@@ -34,7 +42,21 @@ use super::structs::{
 };
 use super::types::{List, Text, UnknownElement};
 
-/// Builds the typed model from a complete invoice document.
+/// Either invoice format, as selected by its root element.
+///
+/// Both variants hold a full borrowed model and are returned by value on the
+/// hot path; boxing the larger one would add a heap allocation to every parsed
+/// invoice, so the enum keeps them inline like [`Document`] itself.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ParsedDocument<'a> {
+    /// An ordinary `FatturaElettronica` (FPA12/FPR12) document.
+    Ordinaria(Document<'a>),
+    /// A simplified `FatturaElettronicaSemplificata` (FSM10) document.
+    Semplificata(SemplificataDocument<'a>),
+}
+
+/// Builds the typed model from a complete ordinary (FPA12/FPR12) invoice.
 ///
 /// The parser reads until the root element closes. The returned [`Document`]
 /// borrows from `input`; only decoded entity references and the input-independent
@@ -44,12 +66,54 @@ use super::types::{List, Text, UnknownElement};
 ///
 /// Returns [`ModelError`] when the XML is not well-formed, the root is not
 /// `FatturaElettronica`, the input ends inside an element, or a text leaf is not
-/// valid UTF-8. Lexically invalid numeric or date values do not fail the parse;
-/// they become `None` so the schema layer can report every occurrence.
+/// valid UTF-8. A `FatturaElettronicaSemplificata` root is reported as
+/// [`ModelError::FormatMismatch`]. Lexically invalid numeric or date values do
+/// not fail the parse; they become `None` so the schema layer can report every
+/// occurrence.
 pub fn parse(input: &[u8]) -> Result<Document<'_>, ModelError> {
     let reader = Reader::new(input, Limits::default());
     let mut parser = Parser::new(reader);
     parser.parse_document()
+}
+
+/// Builds the typed model from a simplified (FSM10) invoice.
+///
+/// The returned [`SemplificataDocument`] has the FSM10 tree of `P1 §6.1`; the
+/// parser never falls back to the ordinary `Document`.
+///
+/// # Errors
+///
+/// Returns [`ModelError`] when the XML is not well-formed, the root is not
+/// `FatturaElettronicaSemplificata`, the input ends inside an element, or a
+/// text leaf is not valid UTF-8. A `FatturaElettronica` root is reported as
+/// [`ModelError::FormatMismatch`].
+pub fn parse_semplificata(input: &[u8]) -> Result<SemplificataDocument<'_>, ModelError> {
+    let reader = Reader::new(input, Limits::default());
+    let mut parser = Parser::new(reader);
+    parser.parse_semplificata_document()
+}
+
+/// Builds the typed model by dispatching on the root element.
+///
+/// `FatturaElettronica` yields [`ParsedDocument::Ordinaria`];
+/// `FatturaElettronicaSemplificata` yields [`ParsedDocument::Semplificata`].
+/// Any other root is [`ModelError::UnsupportedRoot`].
+///
+/// # Errors
+///
+/// Propagates the same lexical, structural and well-formedness failures as
+/// [`parse`] and [`parse_semplificata`].
+pub fn parse_any(input: &[u8]) -> Result<ParsedDocument<'_>, ModelError> {
+    let reader = Reader::new(input, Limits::default());
+    let mut parser = Parser::new(reader);
+    let root = parser.take_root()?;
+    match root.name().local() {
+        b"FatturaElettronica" => parser.finish_document(&root).map(ParsedDocument::Ordinaria),
+        b"FatturaElettronicaSemplificata" => parser
+            .finish_semplificata(&root)
+            .map(ParsedDocument::Semplificata),
+        _ => Err(ModelError::UnsupportedRoot),
+    }
 }
 
 /// One reader event with self-closing tags normalised to `Start` + `End`.
@@ -117,10 +181,10 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_document(&mut self) -> Result<Document<'a>, ModelError> {
-        let root = loop {
+    fn take_root(&mut self) -> Result<Element<'a>, ModelError> {
+        loop {
             match self.next_node() {
-                Node::Start(element) => break element,
+                Node::Start(element) => return Ok(element),
                 Node::Abort => {
                     if let Some(error) = self.error.take() {
                         return Err(error);
@@ -129,20 +193,82 @@ impl<'a> Parser<'a> {
                 }
                 Node::End | Node::Text(_) | Node::Entity(_) => {}
             }
-        };
-
-        if root.name().local() != b"FatturaElettronica" {
-            return Err(ModelError::UnsupportedRoot);
         }
+    }
 
+    fn parse_document(&mut self) -> Result<Document<'a>, ModelError> {
+        let root = self.take_root()?;
+        match root.name().local() {
+            b"FatturaElettronica" => self.finish_document(&root),
+            b"FatturaElettronicaSemplificata" => Err(ModelError::FormatMismatch {
+                expected: RootKind::Invoice,
+                found: RootKind::Simplified,
+            }),
+            _ => Err(ModelError::UnsupportedRoot),
+        }
+    }
+
+    fn finish_document(&mut self, root: &Element<'a>) -> Result<Document<'a>, ModelError> {
         let mut document = Document::default();
-        read_root_attributes(&root, &mut document);
+        let (versione, sistema_emittente) = read_root_attributes(root);
+        document.versione = versione;
+        document.sistema_emittente = sistema_emittente;
         self.children(|parser, child| parser.parse_root_child(&mut document, &child));
         document.unknown = core::mem::take(&mut self.unknown);
         if let Some(error) = self.error.take() {
             return Err(error);
         }
         Ok(document)
+    }
+
+    fn parse_semplificata_document(&mut self) -> Result<SemplificataDocument<'a>, ModelError> {
+        let root = self.take_root()?;
+        match root.name().local() {
+            b"FatturaElettronicaSemplificata" => self.finish_semplificata(&root),
+            b"FatturaElettronica" => Err(ModelError::FormatMismatch {
+                expected: RootKind::Simplified,
+                found: RootKind::Invoice,
+            }),
+            _ => Err(ModelError::UnsupportedRoot),
+        }
+    }
+
+    fn finish_semplificata(
+        &mut self,
+        root: &Element<'a>,
+    ) -> Result<SemplificataDocument<'a>, ModelError> {
+        let mut document = SemplificataDocument::default();
+        let (versione, sistema_emittente) = read_root_attributes(root);
+        document.versione = versione;
+        document.sistema_emittente = sistema_emittente;
+        self.children(|parser, child| {
+            parser.parse_semplificata_root_child(&mut document, &child);
+        });
+        document.unknown = core::mem::take(&mut self.unknown);
+        if let Some(error) = self.error.take() {
+            return Err(error);
+        }
+        Ok(document)
+    }
+
+    fn parse_semplificata_root_child(
+        &mut self,
+        document: &mut SemplificataDocument<'a>,
+        element: &Element<'a>,
+    ) {
+        match element.name().local() {
+            b"FatturaElettronicaHeader" => {
+                document.header = Some(self.parse_semplificata_header());
+            }
+            b"FatturaElettronicaBody" => {
+                document.bodies.push(self.parse_semplificata_body());
+            }
+            b"Signature" => {
+                document.signature = true;
+                self.skip_children();
+            }
+            _ => self.skip_unknown(element),
+        }
     }
 
     fn parse_root_child(&mut self, document: &mut Document<'a>, element: &Element<'a>) {
@@ -829,6 +955,210 @@ impl<'a> Parser<'a> {
         });
         out
     }
+
+    fn parse_semplificata_header(&mut self) -> SemplificataHeader<'a> {
+        let mut out = SemplificataHeader::default();
+        self.children(|parser, child| match child.name().local() {
+            b"DatiTrasmissione" => {
+                out.dati_trasmissione = Some(parser.parse_semplificata_dati_trasmissione());
+            }
+            b"CedentePrestatore" => {
+                out.cedente_prestatore = Some(parser.parse_semplificata_cedente_prestatore());
+            }
+            b"CessionarioCommittente" => {
+                out.cessionario_committente =
+                    Some(parser.parse_semplificata_cessionario_committente());
+            }
+            b"SoggettoEmittente" => out.soggetto_emittente = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_trasmissione(&mut self) -> SemplificataDatiTrasmissione<'a> {
+        let mut out = SemplificataDatiTrasmissione::default();
+        self.children(|parser, child| match child.name().local() {
+            b"IdTrasmittente" => out.id_trasmittente = Some(parser.parse_id_fiscale()),
+            b"ProgressivoInvio" => out.progressivo_invio = Some(parser.text()),
+            b"FormatoTrasmissione" => out.formato_trasmissione = Some(parser.text()),
+            b"CodiceDestinatario" => out.codice_destinatario = Some(parser.text()),
+            b"PECDestinatario" => out.pec_destinatario = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_cedente_prestatore(&mut self) -> SemplificataCedentePrestatore<'a> {
+        let mut out = SemplificataCedentePrestatore::default();
+        self.children(|parser, child| match child.name().local() {
+            b"IdFiscaleIVA" => out.id_fiscale_iva = Some(parser.parse_id_fiscale()),
+            b"CodiceFiscale" => out.codice_fiscale = Some(parser.text()),
+            b"Denominazione" => out.denominazione = Some(parser.text()),
+            b"Nome" => out.nome = Some(parser.text()),
+            b"Cognome" => out.cognome = Some(parser.text()),
+            b"Sede" => out.sede = Some(parser.parse_indirizzo()),
+            b"StabileOrganizzazione" => {
+                out.stabile_organizzazione = Some(parser.parse_indirizzo());
+            }
+            b"RappresentanteFiscale" => {
+                out.rappresentante_fiscale =
+                    Some(parser.parse_semplificata_rappresentante_fiscale());
+            }
+            b"IscrizioneREA" => {
+                out.iscrizione_rea = Some(parser.parse_iscrizione_rea());
+            }
+            b"RegimeFiscale" => out.regime_fiscale = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_rappresentante_fiscale(
+        &mut self,
+    ) -> SemplificataRappresentanteFiscale<'a> {
+        let mut out = SemplificataRappresentanteFiscale::default();
+        self.children(|parser, child| match child.name().local() {
+            b"IdFiscaleIVA" => out.id_fiscale_iva = Some(parser.parse_id_fiscale()),
+            b"Denominazione" => out.denominazione = Some(parser.text()),
+            b"Nome" => out.nome = Some(parser.text()),
+            b"Cognome" => out.cognome = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_cessionario_committente(
+        &mut self,
+    ) -> SemplificataCessionarioCommittente<'a> {
+        let mut out = SemplificataCessionarioCommittente::default();
+        self.children(|parser, child| match child.name().local() {
+            b"IdentificativiFiscali" => {
+                out.identificativi_fiscali =
+                    Some(parser.parse_semplificata_identificativi_fiscali());
+            }
+            b"AltriDatiIdentificativi" => {
+                out.altri_dati_identificativi =
+                    Some(parser.parse_semplificata_altri_dati_identificativi());
+            }
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_identificativi_fiscali(
+        &mut self,
+    ) -> SemplificataIdentificativiFiscali<'a> {
+        let mut out = SemplificataIdentificativiFiscali::default();
+        self.children(|parser, child| match child.name().local() {
+            b"IdFiscaleIVA" => out.id_fiscale_iva = Some(parser.parse_id_fiscale()),
+            b"CodiceFiscale" => out.codice_fiscale = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_altri_dati_identificativi(
+        &mut self,
+    ) -> SemplificataAltriDatiIdentificativi<'a> {
+        let mut out = SemplificataAltriDatiIdentificativi::default();
+        self.children(|parser, child| match child.name().local() {
+            b"Denominazione" => out.denominazione = Some(parser.text()),
+            b"Nome" => out.nome = Some(parser.text()),
+            b"Cognome" => out.cognome = Some(parser.text()),
+            b"Sede" => out.sede = Some(parser.parse_indirizzo()),
+            b"StabileOrganizzazione" => {
+                out.stabile_organizzazione = Some(parser.parse_indirizzo());
+            }
+            b"RappresentanteFiscale" => {
+                out.rappresentante_fiscale =
+                    Some(parser.parse_semplificata_rappresentante_fiscale());
+            }
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_body(&mut self) -> SemplificataBody<'a> {
+        let mut out = SemplificataBody::default();
+        self.children(|parser, child| match child.name().local() {
+            b"DatiGenerali" => {
+                out.dati_generali = Some(parser.parse_semplificata_dati_generali());
+            }
+            b"DatiBeniServizi" => out
+                .dati_beni_servizi
+                .push(parser.parse_semplificata_dati_beni_servizi()),
+            b"Allegati" => out.allegati.push(parser.parse_allegati()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_generali(&mut self) -> SemplificataDatiGenerali<'a> {
+        let mut out = SemplificataDatiGenerali::default();
+        self.children(|parser, child| match child.name().local() {
+            b"DatiGeneraliDocumento" => {
+                out.dati_generali_documento =
+                    Some(parser.parse_semplificata_dati_generali_documento());
+            }
+            b"DatiFatturaRettificata" => {
+                out.dati_fattura_rettificata =
+                    Some(parser.parse_semplificata_dati_fattura_rettificata());
+            }
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_generali_documento(
+        &mut self,
+    ) -> SemplificataDatiGeneraliDocumento<'a> {
+        let mut out = SemplificataDatiGeneraliDocumento::default();
+        self.children(|parser, child| match child.name().local() {
+            b"TipoDocumento" => out.tipo_documento = Some(parser.text()),
+            b"Divisa" => out.divisa = Some(parser.text()),
+            b"Data" => out.data = parser.date(),
+            b"Numero" => out.numero = Some(parser.text()),
+            b"BolloVirtuale" => out.bollo_virtuale = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_fattura_rettificata(
+        &mut self,
+    ) -> SemplificataDatiFatturaRettificata<'a> {
+        let mut out = SemplificataDatiFatturaRettificata::default();
+        self.children(|parser, child| match child.name().local() {
+            b"NumeroFR" => out.numero_fr = Some(parser.text()),
+            b"DataFR" => out.data_fr = parser.date(),
+            b"ElementiRettificati" => out.elementi_rettificati = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_beni_servizi(&mut self) -> SemplificataDatiBeniServizi<'a> {
+        let mut out = SemplificataDatiBeniServizi::default();
+        self.children(|parser, child| match child.name().local() {
+            b"Descrizione" => out.descrizione = Some(parser.text()),
+            b"Importo" => out.importo = parser.amount2(),
+            b"DatiIVA" => out.dati_iva = Some(parser.parse_semplificata_dati_iva()),
+            b"Natura" => out.natura = Some(parser.text()),
+            b"RiferimentoNormativo" => out.riferimento_normativo = Some(parser.text()),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
+
+    fn parse_semplificata_dati_iva(&mut self) -> SemplificataDatiIva {
+        let mut out = SemplificataDatiIva::default();
+        self.children(|parser, child| match child.name().local() {
+            b"Imposta" => out.imposta = parser.amount2(),
+            b"Aliquota" => out.aliquota = parser.rate(),
+            _ => parser.skip_unknown(&child),
+        });
+        out
+    }
 }
 
 /// Reads `@versione` and `@SistemaEmittente`, ignoring namespace declarations.
@@ -836,7 +1166,9 @@ impl<'a> Parser<'a> {
 /// Attribute values borrow from the parser's event buffer rather than from the
 /// input slice, so the two root values are copied once. They are the only
 /// attribute values the model keeps.
-fn read_root_attributes(element: &Element<'_>, document: &mut Document<'_>) {
+fn read_root_attributes<'a>(element: &Element<'_>) -> (Option<Text<'a>>, Option<Text<'a>>) {
+    let mut versione = None;
+    let mut sistema_emittente = None;
     for attribute in element.attributes().filter_map(Result::ok) {
         let name = attribute.name();
         if name.prefix().is_some() {
@@ -846,11 +1178,12 @@ fn read_root_attributes(element: &Element<'_>, document: &mut Document<'_>) {
             .ok()
             .map(|text| Cow::Owned(text.to_owned()));
         match name.local() {
-            b"versione" => document.versione = value,
-            b"SistemaEmittente" => document.sistema_emittente = value,
+            b"versione" => versione = value,
+            b"SistemaEmittente" => sistema_emittente = value,
             _ => {}
         }
     }
+    (versione, sistema_emittente)
 }
 
 /// Appends one reader text node, borrowing when the reader kept the bytes.
