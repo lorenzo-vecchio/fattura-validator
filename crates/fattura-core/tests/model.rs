@@ -14,6 +14,7 @@
 
 use fattura_core::model::{CivilDate, Document, ModelError, parse};
 use fattura_core::num::{Amount, Rate};
+use fattura_core::xml::RootKind;
 
 fn amount(text: &str) -> Amount {
     Amount::parse_amount8(text).unwrap()
@@ -490,9 +491,17 @@ fn missing_root_and_leading_whitespace() {
 }
 
 #[test]
-fn rejects_an_unsupported_root() {
+fn rejects_a_simplified_root_with_a_cross_format_error_and_unknown_roots() {
     let error = parse(b"<FatturaElettronicaSemplificata versione=\"FSM10\"/>").unwrap_err();
-    assert!(matches!(error, ModelError::UnsupportedRoot));
+    assert!(matches!(
+        error,
+        ModelError::FormatMismatch {
+            expected: RootKind::Invoice,
+            found: RootKind::Simplified
+        }
+    ));
+    let unknown = parse(b"<Altro versione=\"FPR12\"/>").unwrap_err();
+    assert!(matches!(unknown, ModelError::UnsupportedRoot));
 }
 
 #[test]

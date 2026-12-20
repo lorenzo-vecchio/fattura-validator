@@ -4,13 +4,20 @@
 //! `SmallVec` for per-body collections. It represents the multi-body *lotto*
 //! natively: one `FatturaElettronicaBody` is not a special case.
 //!
-//! # Entry point
+//! # Entry points
 //!
-//! [`parse`] turns an invoice's bytes into a [`Document`] in one streaming pass.
-//! It reads through the E2.1 [`Reader`](crate::xml::Reader) and never builds a
-//! DOM. The returned model borrows from the input; only entity-decoded or split
-//! text, the two root attributes, and collections that outgrow their inline
-//! slot allocate.
+//! [`parse`] turns an ordinary FPA12/FPR12 invoice into a [`Document`] in one
+//! streaming pass; [`parse_semplificata`] does the same for an FSM10 simplified
+//! invoice, producing a [`SemplificataDocument`] with its own tree. [`parse_any`]
+//! dispatches on the root element and returns a [`ParsedDocument`]. Each reads
+//! through the E2.1 [`Reader`](crate::xml::Reader) and never builds a DOM. The
+//! returned model borrows from the input; only entity-decoded or split text,
+//! the two root attributes, and collections that outgrow their inline slot
+//! allocate.
+//!
+//! Using the wrong parser for a root element is a typed
+//! [`ModelError::FormatMismatch`], never a generic parse failure (`P1 §2.1`,
+//! `P1 §6.1`).
 //!
 //! ```
 //! use fattura_core::model::parse;
@@ -91,12 +98,21 @@
 mod date;
 mod error;
 mod parse;
+mod semplificata;
 mod structs;
 mod types;
 
 pub use date::{CivilDate, DateError};
 pub use error::ModelError;
-pub use parse::parse;
+pub use parse::{ParsedDocument, parse, parse_any, parse_semplificata};
+pub use semplificata::{
+    SemplificataAltriDatiIdentificativi, SemplificataBody, SemplificataCedentePrestatore,
+    SemplificataCessionarioCommittente, SemplificataDatiBeniServizi,
+    SemplificataDatiFatturaRettificata, SemplificataDatiGenerali,
+    SemplificataDatiGeneraliDocumento, SemplificataDatiIva, SemplificataDatiTrasmissione,
+    SemplificataDocument, SemplificataHeader, SemplificataIdentificativiFiscali,
+    SemplificataRappresentanteFiscale,
+};
 pub use structs::{
     Allegati, AltriDatiGestionali, Anagrafica, Body, CedentePrestatore, CessionarioCommittente,
     CodiceArticolo, Contatti, DatiAnagrafici, DatiAnagraficiVettore, DatiBeniServizi, DatiBollo,

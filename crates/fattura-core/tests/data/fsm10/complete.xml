@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic exhaustive FSM10 fixture for E2.3. See README.md in this folder. -->
+<p:FatturaElettronicaSemplificata versione="FSM10" SistemaEmittente="TEST"
+    xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.0"
+    xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+  <FatturaElettronicaHeader>
+    <DatiTrasmissione>
+      <IdTrasmittente>
+        <IdPaese>IT</IdPaese>
+        <IdCodice>01234567890</IdCodice>
+      </IdTrasmittente>
+      <ProgressivoInvio>00002</ProgressivoInvio>
+      <FormatoTrasmissione>FSM10</FormatoTrasmissione>
+      <CodiceDestinatario>ABC1234</CodiceDestinatario>
+      <PECDestinatario>destinatario@example.it</PECDestinatario>
+    </DatiTrasmissione>
+    <CedentePrestatore>
+      <IdFiscaleIVA>
+        <IdPaese>IT</IdPaese>
+        <IdCodice>01234567890</IdCodice>
+      </IdFiscaleIVA>
+      <CodiceFiscale>01234567890</CodiceFiscale>
+      <Denominazione>Fornitore Semplificato S.r.l.</Denominazione>
+      <Nome>Mario</Nome>
+      <Cognome>Rossi</Cognome>
+      <Sede>
+        <Indirizzo>Via Roma 1</Indirizzo>
+        <NumeroCivico>10/A</NumeroCivico>
+        <CAP>00100</CAP>
+        <Comune>Roma</Comune>
+        <Provincia>RM</Provincia>
+        <Nazione>IT</Nazione>
+      </Sede>
+      <StabileOrganizzazione>
+        <Indirizzo>Via Napoli 3</Indirizzo>
+        <CAP>80100</CAP>
+        <Comune>Napoli</Comune>
+        <Nazione>IT</Nazione>
+      </StabileOrganizzazione>
+      <RappresentanteFiscale>
+        <IdFiscaleIVA>
+          <IdPaese>IT</IdPaese>
+          <IdCodice>09876543210</IdCodice>
+        </IdFiscaleIVA>
+        <Denominazione>Rappresentante Venditore S.r.l.</Denominazione>
+        <Nome>Luigi</Nome>
+        <Cognome>Bianchi</Cognome>
+      </RappresentanteFiscale>
+      <IscrizioneREA>
+        <Ufficio>RM</Ufficio>
+        <NumeroREA>123456</NumeroREA>
+        <CapitaleSociale>10000.00</CapitaleSociale>
+        <SocioUnico>SU</SocioUnico>
+        <StatoLiquidazione>LN</StatoLiquidazione>
+      </IscrizioneREA>
+      <RegimeFiscale>RF01</RegimeFiscale>
+    </CedentePrestatore>
+    <CessionarioCommittente>
+      <IdentificativiFiscali>
+        <IdFiscaleIVA>
+          <IdPaese>IT</IdPaese>
+          <IdCodice>01234567890</IdCodice>
+        </IdFiscaleIVA>
+        <CodiceFiscale>RSSMRA80A01H501U</CodiceFiscale>
+      </IdentificativiFiscali>
+      <AltriDatiIdentificativi>
+        <Denominazione>Cliente Privato</Denominazione>
+        <Nome>Mario</Nome>
+        <Cognome>Rossi</Cognome>
+        <Sede>
+          <Indirizzo>Via Milano 2</Indirizzo>
+          <CAP>20100</CAP>
+          <Comune>Milano</Comune>
+          <Nazione>IT</Nazione>
+        </Sede>
+        <StabileOrganizzazione>
+          <Indirizzo>Via Torino 4</Indirizzo>
+          <CAP>10100</CAP>
+          <Comune>Torino</Comune>
+          <Nazione>IT</Nazione>
+        </StabileOrganizzazione>
+        <RappresentanteFiscale>
+          <IdFiscaleIVA>
+            <IdPaese>IT</IdPaese>
+            <IdCodice>10987654321</IdCodice>
+          </IdFiscaleIVA>
+          <Denominazione>Rappresentante Cliente S.r.l.</Denominazione>
+          <Nome>Anna</Nome>
+          <Cognome>Verdi</Cognome>
+        </RappresentanteFiscale>
+      </AltriDatiIdentificativi>
+    </CessionarioCommittente>
+    <SoggettoEmittente>TZ</SoggettoEmittente>
+  </FatturaElettronicaHeader>
+  <FatturaElettronicaBody>
+    <DatiGenerali>
+      <DatiGeneraliDocumento>
+        <TipoDocumento>TD08</TipoDocumento>
+        <Divisa>EUR</Divisa>
+        <Data>2026-12-20</Data>
+        <Numero>2/2026</Numero>
+        <BolloVirtuale>SI</BolloVirtuale>
+      </DatiGeneraliDocumento>
+      <DatiFatturaRettificata>
+        <NumeroFR>1/2026</NumeroFR>
+        <DataFR>2026-12-01</DataFR>
+        <ElementiRettificati>Importo rettificato &amp; descrizione</ElementiRettificati>
+      </DatiFatturaRettificata>
+    </DatiGenerali>
+    <DatiBeniServizi>
+      <Descrizione>Prima prestazione</Descrizione>
+      <Importo>100.00</Importo>
+      <DatiIVA>
+        <Imposta>22.00</Imposta>
+        <Aliquota>22.00</Aliquota>
+      </DatiIVA>
+      <Natura>N1</Natura>
+      <RiferimentoNormativo>Art. 1</RiferimentoNormativo>
+    </DatiBeniServizi>
+    <DatiBeniServizi>
+      <Descrizione>Seconda prestazione</Descrizione>
+      <Importo>50.00</Importo>
+      <DatiIVA/>
+    </DatiBeniServizi>
+    <Allegati>
+      <NomeAttachment>allegato.txt</NomeAttachment>
+      <AlgoritmoCompressione>ZIP</AlgoritmoCompressione>
+      <FormatoAttachment>TXT</FormatoAttachment>
+      <DescrizioneAttachment>Allegato di prova</DescrizioneAttachment>
+      <Attachment>SGVsbG8=</Attachment>
+    </Allegati>
+    <ElementoSconosciuto><Figlio/></ElementoSconosciuto>
+  </FatturaElettronicaBody>
+  <ds:Signature Id="Sig1"><ds:SignedInfo/></ds:Signature>
+</p:FatturaElettronicaSemplificata>
