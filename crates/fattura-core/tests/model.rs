@@ -12,7 +12,7 @@
     clippy::assert_is_empty
 )]
 
-use fattura_core::model::{CivilDate, Document, ModelError, parse};
+use fattura_core::model::{CivilDate, Document, ModelError, ParsedDocument, parse, parse_any};
 use fattura_core::num::{Amount, Rate};
 use fattura_core::xml::RootKind;
 
@@ -478,6 +478,181 @@ fn parses_the_lotto_fixture_in_order() {
             .len(),
         2
     );
+}
+
+#[test]
+fn parses_three_body_fpa03_and_fpr03_lotti_independently() {
+    for (fixture, version, prefix) in [
+        (
+            &include_bytes!("data/model/fpa03_lotto.xml")[..],
+            "FPA12",
+            "FPA",
+        ),
+        (
+            &include_bytes!("data/model/fpr03_lotto.xml")[..],
+            "FPR12",
+            "FPR",
+        ),
+    ] {
+        let document = parse(fixture).unwrap();
+        assert_eq!(document.versione.as_deref(), Some(version));
+        assert_eq!(document.bodies.len(), 3);
+
+        let numbers: Vec<String> = document
+            .bodies
+            .iter()
+            .map(|body| {
+                body.dati_generali
+                    .as_ref()
+                    .unwrap()
+                    .dati_generali_documento
+                    .as_ref()
+                    .unwrap()
+                    .numero
+                    .as_deref()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(
+            numbers,
+            [
+                format!("{prefix}-1"),
+                format!("{prefix}-2"),
+                format!("{prefix}-3")
+            ]
+        );
+
+        let line_counts: Vec<usize> = document
+            .bodies
+            .iter()
+            .map(|body| {
+                body.dati_beni_servizi
+                    .as_ref()
+                    .unwrap()
+                    .dettaglio_linee
+                    .len()
+            })
+            .collect();
+        assert_eq!(line_counts, [1, 2, 3]);
+
+        let last_summary = document.bodies[2]
+            .dati_beni_servizi
+            .as_ref()
+            .unwrap()
+            .dati_riepilogo
+            .first()
+            .unwrap();
+        assert_eq!(last_summary.aliquota_iva, Some(rate("10.00")));
+        assert_eq!(last_summary.imponibile_importo, Some(amount2("6.00")));
+        assert_eq!(last_summary.imposta, Some(amount2("0.60")));
+    }
+}
+
+#[test]
+fn a_malformed_value_in_body_2_does_not_hide_body_3() {
+    let document = parse(
+        br#"<FatturaElettronica versione="FPR12">
+<FatturaElettronicaHeader/>
+<FatturaElettronicaBody>
+  <DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Data>2024-05-01</Data><Numero>1</Numero></DatiGeneraliDocumento></DatiGenerali>
+  <DatiBeniServizi><DettaglioLinee><Descrizione>primo</Descrizione><PrezzoTotale>10.00</PrezzoTotale></DettaglioLinee></DatiBeniServizi>
+</FatturaElettronicaBody>
+<FatturaElettronicaBody>
+  <DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Data>2023-02-29</Data><Numero>2</Numero></DatiGeneraliDocumento><Ignoto/></DatiGenerali>
+  <DatiBeniServizi><DettaglioLinee><Descrizione>secondo</Descrizione><PrezzoTotale>12,50</PrezzoTotale></DettaglioLinee></DatiBeniServizi>
+</FatturaElettronicaBody>
+<FatturaElettronicaBody>
+  <DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Data>2024-05-03</Data><Numero>3</Numero></DatiGeneraliDocumento></DatiGenerali>
+  <DatiBeniServizi><DettaglioLinee><Descrizione>terzo</Descrizione><PrezzoTotale>30.00</PrezzoTotale></DettaglioLinee></DatiBeniServizi>
+</FatturaElettronicaBody>
+</FatturaElettronica>"#,
+    )
+    .unwrap();
+
+    assert_eq!(document.bodies.len(), 3);
+    let body_2 = document.bodies[1]
+        .dati_generali
+        .as_ref()
+        .unwrap()
+        .dati_generali_documento
+        .as_ref()
+        .unwrap();
+    assert_eq!(body_2.data, None);
+    assert_eq!(body_2.numero.as_deref(), Some("2"));
+    assert_eq!(
+        document.bodies[1]
+            .dati_beni_servizi
+            .as_ref()
+            .unwrap()
+            .dettaglio_linee[0]
+            .prezzo_totale,
+        None
+    );
+    assert_eq!(document.unknown.len(), 1);
+    assert_eq!(document.unknown[0].name().local(), b"Ignoto");
+
+    let body_3 = document.bodies[2]
+        .dati_generali
+        .as_ref()
+        .unwrap()
+        .dati_generali_documento
+        .as_ref()
+        .unwrap();
+    assert_eq!(body_3.data, Some(CivilDate::from_ymd(2024, 5, 3).unwrap()));
+    assert_eq!(body_3.numero.as_deref(), Some("3"));
+    assert_eq!(
+        document.bodies[2]
+            .dati_beni_servizi
+            .as_ref()
+            .unwrap()
+            .dettaglio_linee[0]
+            .prezzo_totale,
+        Some(amount2("30.00"))
+    );
+}
+
+#[test]
+fn an_empty_middle_body_does_not_hide_later_bodies() {
+    let document = parse(
+        br#"<FatturaElettronica versione="FPR12">
+<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Numero>1</Numero></DatiGeneraliDocumento></DatiGenerali></FatturaElettronicaBody>
+<FatturaElettronicaBody/>
+<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Numero>3</Numero></DatiGeneraliDocumento></DatiGenerali></FatturaElettronicaBody>
+</FatturaElettronica>"#,
+    )
+    .unwrap();
+    assert_eq!(document.bodies.len(), 3);
+    assert!(document.bodies[1].dati_generali.is_none());
+    assert_eq!(
+        document.bodies[2]
+            .dati_generali
+            .as_ref()
+            .unwrap()
+            .dati_generali_documento
+            .as_ref()
+            .unwrap()
+            .numero
+            .as_deref(),
+        Some("3")
+    );
+}
+
+#[test]
+fn parse_any_dispatches_three_body_lotti_for_both_formats() {
+    let ordinary = parse_any(include_bytes!("data/model/fpa03_lotto.xml")).unwrap();
+    assert!(matches!(ordinary, ParsedDocument::Ordinaria(_)));
+    let ParsedDocument::Ordinaria(document) = ordinary else {
+        panic!("expected ordinary document");
+    };
+    assert_eq!(document.bodies.len(), 3);
+
+    let simplified = parse_any(include_bytes!("data/fsm10/lotto_three_bodies.xml")).unwrap();
+    assert!(matches!(simplified, ParsedDocument::Semplificata(_)));
+    let ParsedDocument::Semplificata(document) = simplified else {
+        panic!("expected simplified document");
+    };
+    assert_eq!(document.bodies.len(), 3);
 }
 
 #[test]

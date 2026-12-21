@@ -13,4 +13,7 @@
 #![deny(clippy::float_arithmetic)]
 #![deny(clippy::float_cmp)]
 
-// Filled in by E5.1–E5.9.
+pub mod scope;
+
+// Rule groups are filled in by E5.1–E5.9; `scope` (E2.4) is shared
+// infrastructure for file-wide versus per-body evaluation.

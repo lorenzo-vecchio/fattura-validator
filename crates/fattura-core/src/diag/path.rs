@@ -87,6 +87,47 @@ impl ElementPath {
         }
     }
 
+    /// Builds the path of the 1-based `FatturaElettronicaBody` at `index`.
+    ///
+    /// Every body-scoped finding starts with this prefix (`P1 §6`,
+    /// `P3 §4.7`), so findings from independent bodies never collide. As in
+    /// [`with_index`](Self::with_index), `0` appends an unindexed `Body`
+    /// segment.
+    ///
+    /// ```
+    /// use fattura_core::diag::ElementPath;
+    ///
+    /// let body = ElementPath::for_body(2).with_name("DatiBeniServizi");
+    /// assert_eq!(body.to_string(), "Body[2]/DatiBeniServizi");
+    /// ```
+    #[must_use]
+    pub fn for_body(index: usize) -> Self {
+        Self::root().with_index("Body", index)
+    }
+
+    /// Returns the 1-based body index when the path starts at `Body[n]`.
+    ///
+    /// Paths rooted at `File` or `Header`, at an unindexed `Body`, or at a
+    /// deeper `Body` segment return `None`. [`ReportBuilder`] uses this to
+    /// attribute findings to bodies in the lotto summary.
+    ///
+    /// [`ReportBuilder`]: crate::diag::ReportBuilder
+    ///
+    /// ```
+    /// use fattura_core::diag::ElementPath;
+    ///
+    /// assert_eq!(ElementPath::for_body(3).body_index(), Some(3));
+    /// assert_eq!(ElementPath::root().with_name("File").body_index(), None);
+    /// ```
+    #[must_use]
+    pub fn body_index(&self) -> Option<usize> {
+        let first = self.segments.first()?;
+        if first.name() != "Body" {
+            return None;
+        }
+        first.index().map(NonZeroUsize::get)
+    }
+
     /// Appends a prepared segment, consuming the path.
     #[must_use]
     pub fn with_segment(mut self, segment: Segment) -> Self {
@@ -323,6 +364,44 @@ mod tests {
             "Linea[3]"
         );
         assert_eq!(Segment::new("Linea").to_string(), "Linea");
+    }
+
+    #[test]
+    fn body_path_helpers_cover_indexed_unindexed_and_other_roots() {
+        assert_eq!(
+            ElementPath::for_body(2)
+                .with_name("DatiBeniServizi")
+                .to_string(),
+            "Body[2]/DatiBeniServizi"
+        );
+        assert_eq!(ElementPath::for_body(0).to_string(), "Body");
+        assert_eq!(ElementPath::for_body(1).body_index(), Some(1));
+        assert_eq!(
+            ElementPath::for_body(3)
+                .with_name("DettaglioLinee")
+                .body_index(),
+            Some(3)
+        );
+
+        assert_eq!(ElementPath::root().body_index(), None);
+        assert_eq!(
+            ElementPath::root().with_name("File").body_index(),
+            None,
+            "file-scoped paths have no body index"
+        );
+        assert_eq!(
+            ElementPath::root().with_name("Body").body_index(),
+            None,
+            "an unindexed Body segment cannot be attributed"
+        );
+        assert_eq!(
+            ElementPath::root()
+                .with_name("Header")
+                .with_index("Body", 2)
+                .body_index(),
+            None,
+            "only the first segment identifies the body"
+        );
     }
 
     #[test]

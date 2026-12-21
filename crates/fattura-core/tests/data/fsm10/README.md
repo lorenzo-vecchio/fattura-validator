@@ -22,6 +22,8 @@ namespace-agnostic model would parse it.
   shapes, an attachment, an unknown element and a `ds:Signature` subtree.
 * `lotto.xml` — two `FatturaElettronicaBody` elements with different document
   numbers and `DatiBeniServizi` counts, for order and per-body scoping.
+* `lotto_three_bodies.xml` — three `FatturaElettronicaBody` elements with
+  `DatiBeniServizi` counts 1, 2 and 3, for the E2.4 multi-body contract.
 * `unknown_everywhere.xml` — one unknown child in each FSM10 container, to prove
   it is retained with offset/depth and skipped rather than guessed.
 

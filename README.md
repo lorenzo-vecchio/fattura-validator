@@ -34,6 +34,7 @@ milestones).
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog history, including the M1 foundation work. |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records: pure Rust, static schema codegen, layered report. |
 | [`docs/release-policy.md`](docs/release-policy.md) | SemVer for the crate and JSON contract, MSRV, deprecations, release checklist and `[?]` policy. |
+| [`docs/lotto-scoping.md`](docs/lotto-scoping.md) | Multi-body *lotto* semantics, file-versus-body rule scoping and report totals. |
 | [`.planning/PLAN.md`](.planning/PLAN.md) | The implementation plan: scope, architecture, work breakdown, risks and open questions. |
 
 Issue forms and the pull-request checklist live in

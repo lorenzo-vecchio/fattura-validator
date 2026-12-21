@@ -105,6 +105,113 @@ fn diag_report_json_contract_snapshot() {
     insta::assert_json_snapshot!("report_contract", report);
 }
 
+fn lotto_report() -> Report {
+    let mut builder = Report::builder();
+    builder.set_body_count(3);
+    builder.mark_checked(Level::L0);
+    builder.mark_checked(Level::L3);
+
+    builder.push(Finding::new(
+        RuleId::new("ade.00001"),
+        Some(SdiCode::INVALID_FILE_NAME),
+        Severity::Error,
+        Level::L0,
+        ElementPath::root().with_name("File").with_name("Nome"),
+        "file name does not match the required shape",
+    ));
+    builder.push(Finding::new(
+        RuleId::new("ade.00421"),
+        Some(SdiCode::WRONG_VAT_AMOUNT),
+        Severity::Error,
+        Level::L3,
+        ElementPath::for_body(2)
+            .with_name("DatiBeniServizi")
+            .with_index("DatiRiepilogo", 1)
+            .with_name("Imposta"),
+        "body two VAT mismatch",
+    ));
+    builder.push(Finding::new(
+        RuleId::new("ade.00423"),
+        Some(SdiCode::WRONG_LINE_TOTAL),
+        Severity::Error,
+        Level::L3,
+        ElementPath::for_body(2)
+            .with_name("DatiBeniServizi")
+            .with_index("DettaglioLinee", 2)
+            .with_name("PrezzoTotale"),
+        "body two line mismatch",
+    ));
+    let body_three = Finding::new(
+        RuleId::new("ade.00444"),
+        Some(SdiCode::RIEPILOGO_NATURA_MISMATCH),
+        Severity::Error,
+        Level::L3,
+        ElementPath::for_body(3)
+            .with_name("DatiBeniServizi")
+            .with_name("DatiRiepilogo"),
+        "body three nature mismatch",
+    );
+    builder.push(body_three.clone());
+    builder.push(body_three);
+    builder.push(Finding::new(
+        RuleId::new("ade.00427"),
+        Some(SdiCode::RECIPIENT_CODE_LENGTH_MISMATCH),
+        Severity::Error,
+        Level::L3,
+        ElementPath::root()
+            .with_name("Header")
+            .with_name("DatiTrasmissione")
+            .with_name("CodiceDestinatario"),
+        "header finding runs once for the file",
+    ));
+    builder.push(Finding::new(
+        RuleId::new("ade.00421"),
+        Some(SdiCode::WRONG_VAT_AMOUNT),
+        Severity::Error,
+        Level::L3,
+        ElementPath::for_body(9),
+        "out-of-range body index stays file-scoped",
+    ));
+
+    builder.build()
+}
+
+#[test]
+fn diag_report_lotto_summary_exposes_body_totals() {
+    use fattura_core::diag::{BodySummary, LottoSummary};
+
+    let report = lotto_report();
+    assert_eq!(
+        report.lotto,
+        Some(LottoSummary {
+            bodies: 3,
+            per_body: vec![
+                BodySummary {
+                    index: 1,
+                    findings: 0
+                },
+                BodySummary {
+                    index: 2,
+                    findings: 2
+                },
+                BodySummary {
+                    index: 3,
+                    findings: 1
+                },
+            ],
+            file_findings: 3,
+        })
+    );
+    let summary = report.lotto.as_ref().expect("lotto summary");
+    assert_eq!(summary.findings_for(1), Some(0));
+    assert_eq!(summary.findings_for(2), Some(2));
+    assert_eq!(summary.findings_for(3), Some(1));
+    assert_eq!(summary.findings_for(0), None);
+    assert_eq!(summary.findings_for(4), None);
+
+    insta::assert_json_snapshot!("lotto_report_contract", report);
+}
+
 #[test]
 fn diag_report_json_is_stable_for_reordered_input() {
     let report = sample_report();

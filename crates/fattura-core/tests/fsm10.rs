@@ -336,6 +336,80 @@ fn parses_the_fsm10_lotto_in_order() {
 }
 
 #[test]
+fn parses_the_three_body_fsm10_lotto_in_order() {
+    let document = parse_semplificata(include_bytes!("data/fsm10/lotto_three_bodies.xml")).unwrap();
+    assert_eq!(document.bodies.len(), 3);
+    let numbers: Vec<&str> = document
+        .bodies
+        .iter()
+        .map(|body| {
+            body.dati_generali
+                .as_ref()
+                .unwrap()
+                .dati_generali_documento
+                .as_ref()
+                .unwrap()
+                .numero
+                .as_deref()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(numbers, ["FSM-1", "FSM-2", "FSM-3"]);
+    let counts: Vec<usize> = document
+        .bodies
+        .iter()
+        .map(|body| body.dati_beni_servizi.len())
+        .collect();
+    assert_eq!(counts, [1, 2, 3]);
+    assert_eq!(
+        document.bodies[2].dati_beni_servizi[2]
+            .descrizione
+            .as_deref(),
+        Some("Terzo corpo C")
+    );
+}
+
+#[test]
+fn fsm10_malformed_value_in_body_2_does_not_hide_body_3() {
+    let document = parse_semplificata(
+        br#"<FatturaElettronicaSemplificata versione="FSM10">
+<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Data>2024-07-01</Data><Numero>1</Numero></DatiGeneraliDocumento></DatiGenerali><DatiBeniServizi><Descrizione>uno</Descrizione><Importo>10.00</Importo><DatiIVA><Imposta>2.20</Imposta><Aliquota>22.00</Aliquota></DatiIVA></DatiBeniServizi></FatturaElettronicaBody>
+<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Data>2023-02-29</Data><Numero>2</Numero></DatiGeneraliDocumento></DatiGenerali><DatiBeniServizi><Descrizione>due</Descrizione><Importo>abc</Importo><DatiIVA><Imposta>abc</Imposta><Aliquota>101.00</Aliquota></DatiIVA></DatiBeniServizi></FatturaElettronicaBody>
+<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Data>2024-07-03</Data><Numero>3</Numero></DatiGeneraliDocumento></DatiGenerali><DatiBeniServizi><Descrizione>tre</Descrizione><Importo>30.00</Importo><DatiIVA><Imposta>6.60</Imposta><Aliquota>22.00</Aliquota></DatiIVA></DatiBeniServizi></FatturaElettronicaBody>
+</FatturaElettronicaSemplificata>"#,
+    )
+    .unwrap();
+    assert_eq!(document.bodies.len(), 3);
+    assert_eq!(
+        document.bodies[1]
+            .dati_generali
+            .as_ref()
+            .unwrap()
+            .dati_generali_documento
+            .as_ref()
+            .unwrap()
+            .data,
+        None
+    );
+    assert_eq!(document.bodies[1].dati_beni_servizi[0].importo, None);
+    assert_eq!(
+        document.bodies[2]
+            .dati_generali
+            .as_ref()
+            .unwrap()
+            .dati_generali_documento
+            .as_ref()
+            .unwrap()
+            .data,
+        Some(CivilDate::from_ymd(2024, 7, 3).unwrap())
+    );
+    assert_eq!(
+        document.bodies[2].dati_beni_servizi[0].importo,
+        Some(amount2("30.00"))
+    );
+}
+
+#[test]
 fn unknown_elements_are_retained_in_every_fsm10_container() {
     let document = parse_semplificata(include_bytes!("data/fsm10/unknown_everywhere.xml")).unwrap();
     assert_eq!(document.unknown.len(), 14);

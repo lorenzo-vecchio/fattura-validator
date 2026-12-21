@@ -11,6 +11,19 @@ changes cite the official SdI control code and the source document.
 
 ### Added
 
+* **E2.4 — Multi-body lotto support and per-body scoping.** The model keeps
+  every `FatturaElettronicaBody` in document order (`P1 §6`); three-body
+  synthetic `FPA03`/`FPR03`/FSM10 fixtures and tests prove that a malformed or
+  empty middle body never hides findings in a later body. `rules::scope` adds
+  the per-body evaluation context (`BodyContext`, `BodyContexts`,
+  `LottoDocument` for both formats) and the documented `RuleScope::{File, Body}`
+  split (`docs/lotto-scoping.md`): file/header rules and `00409` run once per
+  file, while `00400`–`00444`-style rules run once per body with paths rooted at
+  `Body[n]` (`ElementPath::for_body`/`body_index`). `Report::lotto` exposes body
+  count and per-body finding totals (`LottoSummary`/`BodySummary`) through
+  `ReportBuilder::set_body_count`; it is an additive optional field within
+  report schema version `1`, so reports built without a body count keep the
+  previous JSON shape.
 * **E2.3 — Typed FSM10 simplified-invoice model.** A separate typed tree for
   `FatturaElettronicaSemplificata` verified against the vendored official
   `Schema VFSM10` v1.0.2 (SHA-256 recorded in
