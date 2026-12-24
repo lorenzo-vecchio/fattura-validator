@@ -24,6 +24,7 @@ smallvec = "1.13"
 jiff = "0.2"
 memchr = "2"
 quick-xml = "0.41.0"
+sha2 = "0.10"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

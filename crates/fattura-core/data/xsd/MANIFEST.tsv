@@ -1,0 +1,6 @@
+# fattura-core vendored XSD manifest
+# file<TAB>format<TAB>version<TAB>url<TAB>retrieved<TAB>bytes<TAB>sha256
+Schema_VFPA12_V1.2.3.xsd	FPA12	1.2.3	https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFPA12_V1.2.3.xsd	2026-12-24	68619	152944f6eef9f5d69ef6e955ee173b32142b00a8c1c5222fc97dfab5910e8a8c
+Schema_VFPR12_v1.2.3.xsd	FPR12	1.2.3	https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFPR12_v1.2.3.xsd	2026-12-24	68619	152944f6eef9f5d69ef6e955ee173b32142b00a8c1c5222fc97dfab5910e8a8c
+Schema_VFSM10v_1.0.2.xsd	FSM10	1.0.2	https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFSM10v_1.0.2.xsd	2026-12-20	23759	1640503a126507a4834ad730eb0b5d570585f964e52f1088ffc67cc4bfe095f9
+xmldsig-core-schema.xsd	XMLDSig	REC-2002-02-12	https://www.w3.org/TR/2002/REC-xmldsig-core-20020212/xmldsig-core-schema.xsd	2026-12-24	10293	35cf8197da812c85e40d57891b35c94187569ed474a2dac813ce5090dafcd35c

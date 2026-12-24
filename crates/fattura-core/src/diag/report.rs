@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::REPORT_SCHEMA_VERSION;
+use crate::schema::XsdManifest;
 
 use super::code::SdiCode;
 use super::finding::Finding;
@@ -145,6 +146,13 @@ pub struct Report {
     /// builder; omitted from JSON otherwise (additive optional field).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lotto: Option<LottoSummary>,
+    /// Provenance manifest of the vendored XSDs compiled into this build
+    /// (`PLAN §10 R5`, E3.1). Included by [`ReportBuilder::build`] so a report
+    /// states exactly which schema files and checksums were used. It is an
+    /// additive optional field within schema version `1`
+    /// ([`docs/release-policy.md`](../../docs/release-policy.md)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xsd: Option<XsdManifest>,
 }
 
 impl Report {
@@ -309,6 +317,7 @@ impl ReportBuilder {
             findings: self.findings,
             not_checked: self.not_checked,
             lotto,
+            xsd: Some(crate::schema::XSD_MANIFEST),
         }
     }
 }

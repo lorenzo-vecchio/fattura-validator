@@ -9,6 +9,9 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+sha2.workspace = true
+
 [[bin]]
 name = "xtask"
 path = "src/main.rs"

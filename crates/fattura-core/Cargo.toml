@@ -35,6 +35,9 @@ serde.workspace = true
 # (E2.2), so it is a normal dependency rather than optional.
 smallvec.workspace = true
 
+[build-dependencies]
+sha2.workspace = true
+
 [dev-dependencies]
 serde_json.workspace = true
 insta = { version = "1.41", features = ["json"] }

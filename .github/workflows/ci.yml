@@ -134,6 +134,8 @@ jobs:
         run: cargo deny check advisories bans licenses sources
       - name: Core purity (no I/O, no floats, no C toolchain)
         run: bash scripts/check-core-purity.sh
+      - name: Vendored XSD manifest check (offline)
+        run: cargo run -p xtask --locked -- check-xsd
 
   coverage:
     name: Coverage (100% lines/regions/functions)

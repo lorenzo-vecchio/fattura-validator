@@ -1,6 +1,5 @@
 ---
 source: crates/fattura-core/tests/diag_report.rs
-assertion_line: 212
 expression: report
 ---
 {
@@ -89,5 +88,46 @@ expression: report
       }
     ],
     "file_findings": 3
+  },
+  "xsd": {
+    "manifest_sha256": "292829970b0285595471a57e92570b35651d851000824408593ac57b57fa0c21",
+    "entries": [
+      {
+        "file": "Schema_VFPA12_V1.2.3.xsd",
+        "format": "FPA12",
+        "version": "1.2.3",
+        "url": "https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFPA12_V1.2.3.xsd",
+        "retrieved": "2026-12-24",
+        "bytes": 68619,
+        "sha256": "152944f6eef9f5d69ef6e955ee173b32142b00a8c1c5222fc97dfab5910e8a8c"
+      },
+      {
+        "file": "Schema_VFPR12_v1.2.3.xsd",
+        "format": "FPR12",
+        "version": "1.2.3",
+        "url": "https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFPR12_v1.2.3.xsd",
+        "retrieved": "2026-12-24",
+        "bytes": 68619,
+        "sha256": "152944f6eef9f5d69ef6e955ee173b32142b00a8c1c5222fc97dfab5910e8a8c"
+      },
+      {
+        "file": "Schema_VFSM10v_1.0.2.xsd",
+        "format": "FSM10",
+        "version": "1.0.2",
+        "url": "https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFSM10v_1.0.2.xsd",
+        "retrieved": "2026-12-20",
+        "bytes": 23759,
+        "sha256": "1640503a126507a4834ad730eb0b5d570585f964e52f1088ffc67cc4bfe095f9"
+      },
+      {
+        "file": "xmldsig-core-schema.xsd",
+        "format": "XMLDSig",
+        "version": "REC-2002-02-12",
+        "url": "https://www.w3.org/TR/2002/REC-xmldsig-core-20020212/xmldsig-core-schema.xsd",
+        "retrieved": "2026-12-24",
+        "bytes": 10293,
+        "sha256": "35cf8197da812c85e40d57891b35c94187569ed474a2dac813ce5090dafcd35c"
+      }
+    ]
   }
 }

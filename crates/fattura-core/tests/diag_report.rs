@@ -93,6 +93,11 @@ fn diag_report_json_contract_snapshot() {
     let report = sample_report();
 
     assert_eq!(report.schema_version, REPORT_SCHEMA_VERSION);
+    assert_eq!(report.xsd, Some(fattura_core::schema::XSD_MANIFEST));
+    assert_eq!(
+        report.xsd.map(|manifest| manifest.manifest_sha256),
+        Some(fattura_core::schema::XSD_MANIFEST_SHA256)
+    );
     assert_eq!(
         report.levels.get(&Level::L1).copied(),
         Some(LevelSummary::Passed)

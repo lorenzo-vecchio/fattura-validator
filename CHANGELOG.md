@@ -11,6 +11,22 @@ changes cite the official SdI control code and the source document.
 
 ### Added
 
+* **E3.1 — Vendored official XSDs with checksums and provenance manifest.**
+  `crates/fattura-core/data/xsd/` now pins the PA 1.2.3 (`Schema_VFPA12_V1.2.3.xsd`),
+  ordinary FPR 1.2.3 (`Schema_VFPR12_v1.2.3.xsd`), simplified FSM10 1.0.2
+  (`Schema_VFSM10v_1.0.2.xsd`) and `xmldsig-core-schema.xsd` schemas with a
+  machine-readable `MANIFEST.tsv` (URL, retrieval date, byte size, SHA-256) and a
+  provenance table in `SOURCES.md` documenting the publisher-site discrepancy and
+  the R5 licensing/attribution position (`P1 §3.2–§3.3`, `PLAN §10 R5`).
+  `cargo xtask fetch-xsd` re-downloads and verifies against the manifest, with
+  `--write` updating changed files/manifest/table while an unchanged re-fetch
+  leaves no diff; `cargo xtask check-xsd` is the offline CI check (vendored
+  files, catalogue, manifest and SOURCES table must agree and no unlisted `.xsd`
+  may be committed). `build.rs` embeds the manifest SHA-256 and entries as
+  compile-time constants with no network access; `Report` carries them in the
+  additive optional `xsd` field (`manifest_sha256` plus per-schema provenance),
+  within report schema version `1`. The manifest check and its snapshot tests
+  confirm offline builds need no network.
 * **E2.5 — XML robustness: encodings, BOM, PIs, whitespace and malformed input.**
   `xml::decode` detects UTF-8 (with/without BOM), UTF-16LE/BE (BOM or XML 1.0
   Appendix F byte pattern) and declared windows-1252, compares the XML
