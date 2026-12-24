@@ -10,7 +10,10 @@
 //! Appendix A; `P3 §2.1`). Resource-guard breaches carry no official code and
 //! are warnings: they are local policy, not a claim about the `SdI` verdict.
 
+use std::borrow::Cow;
+
 use crate::diag::{ElementPath, Finding, Level, RuleId, SdiCode, Severity};
+use crate::xml::encoding::{EncodingError, decode};
 use crate::xml::error::{Position, ReadError};
 use crate::xml::event::{Element, EntityRef, Event};
 use crate::xml::local_name::{RootKind, root_kind};
@@ -31,23 +34,41 @@ pub const RULE_DEPTH_LIMIT: RuleId = RuleId::new("xml.depth-limit");
 /// Rule id for the text-run guard.
 pub const RULE_TEXT_LIMIT: RuleId = RuleId::new("xml.text-limit");
 
+/// Rule id for encoding detection and conversion failures (`P3 §8` items 1–2).
+pub const RULE_ENCODING: RuleId = RuleId::new("xml.encoding");
+
 /// The root element and the evidence needed to report it.
 ///
-/// The element borrows the input, so its name is zero-copy; the resolved
-/// namespace and `@versione` are copied once because a report may outlive the
-/// parse. Namespace resolution is used **only for reporting**, never for
-/// matching (`P1 §5.1`, `P3 §8` plumbing item 6).
-#[derive(Clone, Debug)]
+/// The name borrows the (decoded) input, so it stays zero-copy; after a UTF-16
+/// or windows-1252 conversion it is copied into an owned buffer because the
+/// decoded buffer does not outlive the scan. The resolved namespace and
+/// `@versione` are copied once because a report may outlive the parse.
+/// Namespace resolution is used **only for reporting**, never for matching
+/// (`P1 §5.1`, `P3 §8` plumbing item 6).
+#[derive(Clone)]
 pub struct RootElement<'a> {
-    element: Element<'a>,
+    raw_name: Cow<'a, [u8]>,
     namespace: Option<String>,
     version: Option<String>,
     kind: Option<RootKind>,
 }
 
+impl core::fmt::Debug for RootElement<'_> {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("RootElement")
+            .field("raw_name", &String::from_utf8_lossy(&self.raw_name))
+            .field("namespace", &self.namespace)
+            .field("version", &self.version)
+            .field("kind", &self.kind)
+            .finish()
+    }
+}
+
 impl<'a> RootElement<'a> {
-    fn new(element: Element<'a>) -> Self {
+    fn new(element: &Element<'a>) -> Self {
         let name = element.name();
+        let raw_name = Cow::Borrowed(name.raw());
         let root_prefix = name.prefix();
         let kind = root_kind(name.local());
         let mut namespace = None;
@@ -81,34 +102,39 @@ impl<'a> RootElement<'a> {
         }
 
         Self {
-            element,
+            raw_name,
             namespace,
             version,
             kind,
         }
     }
 
-    /// Returns the qualified root name as written in the input.
+    /// Copies the root name so the value no longer borrows the decoded buffer.
+    fn into_owned<'b>(self) -> RootElement<'b> {
+        RootElement {
+            raw_name: Cow::Owned(self.raw_name.into_owned()),
+            namespace: self.namespace,
+            version: self.version,
+            kind: self.kind,
+        }
+    }
+
+    /// Returns the qualified root name as written in the (decoded) input.
     #[must_use]
     pub fn name(&self) -> crate::xml::Name<'_> {
-        self.element.name()
+        crate::xml::Name::new(&self.raw_name)
     }
 
     /// Returns the root local name.
     #[must_use]
     pub fn local_name(&self) -> &[u8] {
-        self.element.name().local()
+        self.name().local()
     }
 
     /// Returns the prefix declared on the root element, if any.
     #[must_use]
     pub fn prefix(&self) -> Option<&[u8]> {
-        // The element outlives the borrow used by this accessor.
-        let name = self.element.name();
-        match name.prefix() {
-            Some(prefix) => Some(prefix),
-            None => None,
-        }
+        self.name().prefix()
     }
 
     /// Returns the namespace URI bound to the root prefix (or to the default
@@ -164,11 +190,43 @@ impl Scan<'_> {
 
 /// Runs one structural pass over the bytes.
 ///
-/// The pass never panics and never allocates for element names or text. It
-/// allocates only for findings, for the two root strings kept for reporting, and
-/// for `quick-xml`'s internal open-tag stack.
+/// Encoding is detected and checked first (`P3 §8` plumbing items 1–2); a
+/// failure becomes a single L1 finding with rule [`RULE_ENCODING`] and code
+/// `00106`. UTF-8 input is scanned zero-copy; UTF-16 and windows-1252 are
+/// converted to UTF-8 first. The pass never panics and never allocates for
+/// element names or text beyond that conversion. It allocates findings, the
+/// two root strings kept for reporting, and `quick-xml`'s open-tag stack.
 #[must_use]
 pub fn scan(input: &[u8], limits: Limits) -> Scan<'_> {
+    let decoded = match decode(input) {
+        Ok(decoded) => decoded,
+        Err(error) => {
+            return Scan {
+                root: None,
+                findings: vec![encoding_finding(input, &error)],
+                elements: 0,
+                max_depth: 0,
+                completed: false,
+            };
+        }
+    };
+    match decoded.into_bytes() {
+        Cow::Borrowed(bytes) => scan_utf8(bytes, limits),
+        Cow::Owned(bytes) => {
+            let result = scan_utf8(&bytes, limits);
+            let root = result.root.map(RootElement::into_owned);
+            Scan {
+                root,
+                findings: result.findings,
+                elements: result.elements,
+                max_depth: result.max_depth,
+                completed: result.completed,
+            }
+        }
+    }
+}
+
+fn scan_utf8(input: &[u8], limits: Limits) -> Scan<'_> {
     let mut reader = Reader::new(input, limits);
     let mut findings = Vec::new();
     let mut root = None;
@@ -196,7 +254,7 @@ pub fn scan(input: &[u8], limits: Limits) -> Scan<'_> {
                         ));
                         break;
                     }
-                    root = Some(RootElement::new(element));
+                    root = Some(RootElement::new(&element));
                 }
             }
             Ok(Event::End(_)) => {}
@@ -247,6 +305,20 @@ pub fn scan(input: &[u8], limits: Limits) -> Scan<'_> {
         max_depth,
         completed,
     }
+}
+
+fn encoding_finding(input: &[u8], error: &EncodingError) -> Finding {
+    let position = Position::at(input, error.offset());
+    simple_finding(
+        RULE_ENCODING,
+        Some(SdiCode::EMPTY_OR_CORRUPT_FILE),
+        Severity::Error,
+        format!(
+            "{error} at line {}, column {}",
+            position.line, position.column
+        ),
+    )
+    .with_hint("supported encodings: UTF-8, UTF-16 and windows-1252")
 }
 
 fn entity_finding(input: &[u8], reference: &EntityRef<'_>) -> Option<Finding> {
@@ -559,7 +631,7 @@ mod tests {
         // this hand-built element covers the total fallback in `RootElement::new`.
         let start = BytesStart::from_content("r a=bad", 1);
         let element = Element::new(start, Name::new(b"r"), 1, 0);
-        let root = RootElement::new(element);
+        let root = RootElement::new(&element);
         assert_eq!(root.namespace(), None);
         assert_eq!(root.version(), None);
     }
@@ -592,6 +664,10 @@ mod tests {
         invalid.push(0xff);
         invalid.extend_from_slice(b"\"/>");
         let result = scan(&invalid, Limits::default());
-        assert_eq!(result.root.expect("root").namespace(), None);
+        assert!(result.root.is_none());
+        assert!(!result.is_well_formed());
+        assert_eq!(result.findings.len(), 1);
+        assert_eq!(result.findings[0].rule, super::RULE_ENCODING);
+        assert_eq!(result.findings[0].severity, Severity::Error);
     }
 }

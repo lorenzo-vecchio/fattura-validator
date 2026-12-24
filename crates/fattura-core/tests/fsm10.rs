@@ -285,7 +285,7 @@ fn complete_fsm10_body() {
     assert_eq!(attachment.attachment.as_deref(), Some("SGVsbG8="));
 
     assert_eq!(document.unknown.len(), 1);
-    let unknown = document.unknown[0];
+    let unknown = &document.unknown[0];
     assert_eq!(unknown.name().local(), b"ElementoSconosciuto");
     let source = include_bytes!("data/fsm10/complete.xml");
     let needle = b"<ElementoSconosciuto";

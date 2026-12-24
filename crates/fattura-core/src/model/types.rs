@@ -13,11 +13,12 @@ use smallvec::SmallVec;
 
 use crate::xml::Name;
 
-/// A text leaf borrowed from the input, or owned when entity references were
-/// decoded.
+/// A text leaf borrowed from the input, or owned when decoded.
 ///
-/// A `Cow::Owned` value appears only when the input contained an entity such as
-/// `&amp;` or a character reference. No other conversion allocates.
+/// A `Cow::Owned` value appears when the input contained an entity such as
+/// `&amp;` or a character reference, when a `normalizedString`/`TitoloType`
+/// leaf actually contains XML whitespace that changes, or when the input was
+/// transcoded from UTF-16 or windows-1252. A plain UTF-8 leaf stays borrowed.
 pub type Text<'a> = Cow<'a, str>;
 
 /// An ordered, index-preserving collection of repeated elements.
@@ -28,23 +29,25 @@ pub type Text<'a> = Cow<'a, str>;
 /// spills to the heap exactly once.
 pub type List<T> = SmallVec<[T; 1]>;
 
-/// An element that is not part of the FPA12/FPR12 tree for its position.
+/// An element that is not part of the invoice tree for its position.
 ///
 /// Unknown elements are kept, in document order, so the XSD layer can report
 /// them with their byte offset instead of silently discarding evidence
-/// (`PLAN §2.2`). The name borrows from the input.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UnknownElement<'a> {
-    name: Name<'a>,
+/// (`PLAN §2.2`). The name is copied because the model may outlive a decoded
+/// UTF-16/windows-1252 buffer; a valid invoice creates no unknown elements, so
+/// this allocation never touches the hot path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownElement {
+    name: Vec<u8>,
     offset: u64,
     depth: usize,
 }
 
-impl<'a> UnknownElement<'a> {
+impl UnknownElement {
     /// Records an unrecognised element.
-    pub const fn new(name: Name<'a>, offset: u64, depth: usize) -> Self {
+    pub fn new(name: Name<'_>, offset: u64, depth: usize) -> Self {
         Self {
-            name,
+            name: name.raw().to_vec(),
             offset,
             depth,
         }
@@ -52,19 +55,19 @@ impl<'a> UnknownElement<'a> {
 
     /// Returns the qualified name as written in the input.
     #[must_use]
-    pub const fn name(self) -> Name<'a> {
-        self.name
+    pub fn name(&self) -> Name<'_> {
+        Name::new(&self.name)
     }
 
     /// Returns the byte offset of the opening `<`.
     #[must_use]
-    pub const fn offset(self) -> u64 {
+    pub const fn offset(&self) -> u64 {
         self.offset
     }
 
     /// Returns the 1-based element depth at which the element appeared.
     #[must_use]
-    pub const fn depth(self) -> usize {
+    pub const fn depth(&self) -> usize {
         self.depth
     }
 }

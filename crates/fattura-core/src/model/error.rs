@@ -8,7 +8,7 @@
 
 use core::fmt;
 
-use crate::xml::{ReadError, RootKind};
+use crate::xml::{EncodingError, ReadError, RootKind};
 
 /// A failure while building the typed model.
 #[derive(Debug)]
@@ -41,6 +41,9 @@ pub enum ModelError {
     UndefinedEntity,
     /// A text node or attribute value is not valid UTF-8.
     InvalidUtf8,
+    /// Encoding detection or conversion failed (unknown declared encoding,
+    /// declaration/BOM contradiction, invalid UTF-16 or windows-1252 byte).
+    Encoding(EncodingError),
 }
 
 impl fmt::Display for ModelError {
@@ -63,6 +66,7 @@ impl fmt::Display for ModelError {
             Self::UnexpectedElement => formatter.write_str("element inside a text-only field"),
             Self::UndefinedEntity => formatter.write_str("undefined XML entity reference"),
             Self::InvalidUtf8 => formatter.write_str("text is not valid UTF-8"),
+            Self::Encoding(error) => write!(formatter, "encoding error: {error}"),
         }
     }
 }
@@ -71,6 +75,7 @@ impl std::error::Error for ModelError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Xml(error) => Some(error),
+            Self::Encoding(error) => Some(error),
             _ => None,
         }
     }

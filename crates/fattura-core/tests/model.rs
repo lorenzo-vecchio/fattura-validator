@@ -428,7 +428,7 @@ fn complete_payments_attachments_and_unknown() {
     assert_eq!(attachment.attachment.as_deref(), Some("SGVsbG8="));
 
     assert_eq!(document.unknown.len(), 1);
-    let unknown = document.unknown[0];
+    let unknown = &document.unknown[0];
     assert_eq!(unknown.name().local(), b"ElementoSconosciuto");
     let source = include_bytes!("data/model/complete.xml");
     let needle = b"<ElementoSconosciuto";
@@ -808,7 +808,8 @@ fn invalid_utf8_in_a_text_leaf_is_rejected() {
         b"</Descrizione></DettaglioLinee></DatiBeniServizi></FatturaElettronicaBody></FatturaElettronica>",
     );
     let error = parse(&input).unwrap_err();
-    assert!(matches!(error, ModelError::InvalidUtf8));
+    assert!(matches!(error, ModelError::Encoding(_)));
+    assert!(std::error::Error::source(&error).is_some());
 }
 
 #[test]

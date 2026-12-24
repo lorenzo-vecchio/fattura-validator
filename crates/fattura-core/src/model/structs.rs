@@ -684,5 +684,5 @@ pub struct Document<'a> {
     /// `ds:Signature` is present (`0..1`).
     pub signature: bool,
     /// Elements that are not part of the FPA12/FPR12 tree, in document order.
-    pub unknown: List<UnknownElement<'a>>,
+    pub unknown: List<UnknownElement>,
 }

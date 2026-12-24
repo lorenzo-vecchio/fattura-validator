@@ -75,9 +75,14 @@ pub struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// Creates a reader over the full input slice.
+    /// Creates a reader over a UTF-8 slice.
+    ///
+    /// A leading UTF-8 byte-order mark is skipped without copying. Other
+    /// encodings must be converted first with [`decode`](super::decode); the
+    /// scanner and model parsers do this automatically.
     #[must_use]
     pub fn new(input: &'a [u8], limits: Limits) -> Self {
+        let input = input.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(input);
         let mut inner = QuickReader::from_reader(input);
         // Comments are ignored, but a malformed comment is still malformed XML.
         inner.config_mut().check_comments = true;

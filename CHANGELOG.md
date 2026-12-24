@@ -11,6 +11,27 @@ changes cite the official SdI control code and the source document.
 
 ### Added
 
+* **E2.5 — XML robustness: encodings, BOM, PIs, whitespace and malformed input.**
+  `xml::decode` detects UTF-8 (with/without BOM), UTF-16LE/BE (BOM or XML 1.0
+  Appendix F byte pattern) and declared windows-1252, compares the XML
+  declaration against the actual bytes, and reports unsupported encodings,
+  contradictions, invalid UTF-16 surrogates and unmapped windows-1252 bytes with
+  original byte offsets. `scan` maps every encoding failure to an L1 finding
+  (`xml.encoding`, code `00106`). Model parsers accept all supported encodings:
+  UTF-8 stays zero-copy, decoded inputs own their leaves without unsafe code.
+  `normalizedString` leaves replace `\t`/`\n`/`\r` with a space without trimming
+  and `TitoloType` (`Titolo`, `TitoloQuietanzante`) uses `whiteSpace=collapse`
+  (`P1 §7.3`, `P3 §8`); numeric/date values are never trimmed. Encoding
+  fixtures cover UTF-8, UTF-8+BOM, UTF-16LE/BE (with/without BOM), windows-1252
+  and declaration mismatches; a deterministic fuzz smoke target exercises
+  truncations, invalid bytes, deep nesting, entity bombs and mutations
+  (`docs/xml-robustness.md`). Coverage stays 100% lines/regions/functions.
+  Benchmarks before → after on the development machine: XML 20-line scan
+  36.0 → 39.1 µs, 5 MiB scan 27.3 → 28.8 ms (173 MiB/s), 12.9 KB model
+  107.5 → 121.8 µs, 5 MB lotto 50.1 → 53.8 ms; all within the `PLAN §2.4`
+  budgets (150 µs / 60 ms / ≥100 MB/s). The overhead is the encoding
+  declaration/UTF-8 pass and the `normalizedString` safeguards.
+
 * **E2.4 — Multi-body lotto support and per-body scoping.** The model keeps
   every `FatturaElettronicaBody` in document order (`P1 §6`); three-body
   synthetic `FPA03`/`FPR03`/FSM10 fixtures and tests prove that a malformed or

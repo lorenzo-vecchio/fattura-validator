@@ -3,9 +3,11 @@
 //! One pass over borrowed bytes, dispatching on namespace-agnostic local names.
 //! The official schema leaves children unqualified (`elementFormDefault` is not
 //! declared, so it defaults to `unqualified`), which makes prefix-based matching
-//! wrong by construction (`P1 §5.1`). Encoding declaration is checked against
-//! the actual bytes in E2.5; BOM, processing instructions and comments are
-//! tolerated here (`P3 §8` plumbing items 1–6).
+//! wrong by construction (`P1 §5.1`). The encoding declaration is detected and
+//! checked against the actual bytes by [`encoding::decode`] (E2.5); UTF-8 with
+//! or without BOM, UTF-16LE/BE and declared windows-1252 are accepted.
+//! Processing instructions and comments are tolerated (`P3 §8` plumbing items
+//! 1–6).
 //!
 //! No DOM is built on the validation path. Names and values borrow from the
 //! input; only findings and the two root strings kept for reporting allocate.
@@ -24,6 +26,7 @@
 //! Internal crate API. The event shape may change until E9.1 freezes the public
 //! API; callers outside the crate must use `validate` instead.
 
+mod encoding;
 mod error;
 mod event;
 mod local_name;
@@ -31,6 +34,7 @@ mod name;
 mod reader;
 mod scan;
 
+pub use encoding::{Decoded, Encoding, EncodingError, decode};
 pub use error::{Position, ReadError};
 pub use event::{
     Attribute, AttributeError, Attributes, Element, EndTag, EntityError, EntityRef, Event, Text,
@@ -39,6 +43,6 @@ pub use local_name::{RootKind, is_signature, root_kind};
 pub use name::Name;
 pub use reader::{Limits, Reader};
 pub use scan::{
-    RULE_DEPTH_LIMIT, RULE_FORBIDDEN_DOCTYPE, RULE_TEXT_LIMIT, RULE_UNDEFINED_ENTITY,
-    RULE_WELL_FORMED, RootElement, Scan, scan,
+    RULE_DEPTH_LIMIT, RULE_ENCODING, RULE_FORBIDDEN_DOCTYPE, RULE_TEXT_LIMIT,
+    RULE_UNDEFINED_ENTITY, RULE_WELL_FORMED, RootElement, Scan, scan,
 };

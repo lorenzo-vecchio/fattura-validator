@@ -68,7 +68,7 @@ pub struct SemplificataDocument<'a> {
     /// `ds:Signature` is present (`0..1`).
     pub signature: bool,
     /// Elements outside the FSM10 tree for their position, in document order.
-    pub unknown: List<UnknownElement<'a>>,
+    pub unknown: List<UnknownElement>,
 }
 
 /// `FatturaElettronicaHeaderType` in the simplified schema.
