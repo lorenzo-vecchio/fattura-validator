@@ -6,11 +6,12 @@ can be checked without any network access — then states clearly what it could 
 check.
 
 > **Status: M2 (E2 — XML ingestion and typed model) complete; M3 (E3 — L2 XSD
-> conformance) in progress through E3.1.** The E1 foundation is complete; the streaming,
+> conformance) in progress through E3.2.** The E1 foundation is complete; the streaming,
 > namespace-agnostic XML reader (E2.1), typed FPA12/FPR12 and FSM10 models (E2.2–E2.3),
 > multi-body lotto (E2.4) and encoding/XML robustness (E2.5) implement M2, while the
-> official XSDs, checksummed provenance manifest and offline manifest check (E3.1) start
-> M3. The implementation plan and the research it is based on live in
+> official XSDs, checksummed provenance manifest and offline manifest check (E3.1) plus
+> the generated static schema model (E3.2) start M3. The implementation plan and the
+> research it is based on live in
 > [`.planning/`](.planning/). Work is tracked in the
 > [issue tracker](https://github.com/lorenzo-vecchio/fattura-validator/issues).
 
@@ -39,6 +40,7 @@ milestones).
 | [`docs/release-policy.md`](docs/release-policy.md) | SemVer for the crate and JSON contract, MSRV, deprecations, release checklist and `[?]` policy. |
 | [`docs/lotto-scoping.md`](docs/lotto-scoping.md) | Multi-body *lotto* semantics, file-versus-body rule scoping and report totals. |
 | [`docs/xml-robustness.md`](docs/xml-robustness.md) | L1 encodings (UTF-8/BOM, UTF-16, windows-1252), declaration checks, whitespace facets and resource guards. |
+| [`docs/schema-model.md`](docs/schema-model.md) | Static schema model generated from the vendored XSDs, `xsd-parser` evaluation, generator contract and build/size impact. |
 | [`crates/fattura-core/data/xsd/SOURCES.md`](crates/fattura-core/data/xsd/SOURCES.md) | Vendored XSD provenance: URLs, retrieval dates, byte sizes, SHA-256 manifest, publisher discrepancy and R5 licensing notes. |
 | [`.planning/PLAN.md`](.planning/PLAN.md) | The implementation plan: scope, architecture, work breakdown, risks and open questions. |
 

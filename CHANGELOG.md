@@ -11,6 +11,30 @@ changes cite the official SdI control code and the source document.
 
 ### Added
 
+* **E3.2 — Static schema model generated from the vendored XSDs.** `cargo xtask
+  codegen-schema` compiles all four vendored schemas (FPA12 1.2.3, ordinary FPR12
+  1.2.3, simplified FSM10 1.0.2 and the imported XMLDSig schema) into committed
+  static tables (`crates/fattura-core/src/schema/generated.rs`, data contract in
+  `schema/model.rs`). Complex types carry ordered sequence/choice/wildcard
+  particles, effective `min..max` occurrences, resolved type ids, attributes and
+  element/attribute namespaces; simple types carry base type, effective
+  `whiteSpace` mode, length bounds, interned `PatternId`, exact integer/decimal/
+  date inclusive bounds without `f64`, and enumerations. Identical definitions
+  shared by the byte-identical PA/FPR12 XSDs are stored once, global
+  `ref="ds:Signature"` resolves statically to XMLDSig `SignatureType`, and no XSD
+  or regex is compiled at runtime (`P1 §5.1`, `P1 §6`, `P1 §7`, `ADR 0002`).
+  `codegen-schema --check` is wired into CI and fails on drift; unsupported XSD
+  constructs fail the generator loudly. `xsd-parser` 1.8.0 was evaluated and
+  rejected (no validation engine, absolute-import resolution fails offline,
+  data-type generator rather than a compact particle/facet model); the custom
+  `quick-xml` fallback and its contract are documented in
+  [`docs/schema-model.md`](docs/schema-model.md). Integration tests verify every
+  element and attribute declaration of the three invoice XSDs and the imported
+  XMLDSig schema by name and occurrence count, plus structural and facet
+  landmarks; coverage stays 100% lines/regions/functions. Measured impact:
+  native crate compile 5.06 → 5.27 s (+4.1%), WASM crate compile 5.12 → 5.79 s
+  (+13%), rlib +476 KiB (bitcode/metadata), linked wasm schema rodata +40,022 B
+  (39.1 KiB) — justified as the static replacement for a runtime XSD engine.
 * **E3.1 — Vendored official XSDs with checksums and provenance manifest.**
   `crates/fattura-core/data/xsd/` now pins the PA 1.2.3 (`Schema_VFPA12_V1.2.3.xsd`),
   ordinary FPR 1.2.3 (`Schema_VFPR12_v1.2.3.xsd`), simplified FSM10 1.0.2

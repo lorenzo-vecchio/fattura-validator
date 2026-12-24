@@ -51,6 +51,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo build -p fattura-core --target wasm32-unknown-unknown --locked
 cargo deny check advisories bans licenses sources
 cargo run -p xtask --locked -- check-xsd
+cargo run -p xtask --locked -- codegen-schema --check
 cargo llvm-cov -p fattura-core --all-features --locked \
   --fail-under-lines 100 --fail-under-regions 100 --fail-under-functions 100
 cargo bench -p fattura-core --locked --no-run

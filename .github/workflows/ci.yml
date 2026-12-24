@@ -136,6 +136,8 @@ jobs:
         run: bash scripts/check-core-purity.sh
       - name: Vendored XSD manifest check (offline)
         run: cargo run -p xtask --locked -- check-xsd
+      - name: Static schema model drift (offline)
+        run: cargo run -p xtask --locked -- codegen-schema --check
 
   coverage:
     name: Coverage (100% lines/regions/functions)
