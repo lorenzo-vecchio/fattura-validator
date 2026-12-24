@@ -15,6 +15,11 @@ vendoring with checksums and an explicit redistribution decision.
   parser's arms are all exercised; the XSD choice is enforced by E3.4, not here.
 * `lotto.xml` — two `FatturaElettronicaBody` elements with different document
   numbers and line counts, for order and per-body scoping.
+* `fpa03_lotto.xml` — three-body FPA12 lotto (lines counts 1, 2, 3; VAT rates
+  22%, 22%, 10%), modelled on the `FPA03` three-body example shape (`P1 §6`,
+  `P1 §9.3`, `P3 §4.7`); synthetic, not an official AdE file.
+* `fpr03_lotto.xml` — three-body FPR12 lotto with the same independent body
+  variation, modelled on `FPR03`; synthetic.
 
 Do not edit these files to fit an implementation: a fixture change is a contract
 decision and must be reviewed with the test that consumes it.

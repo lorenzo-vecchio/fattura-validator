@@ -28,6 +28,7 @@ p7m = []
 signature = []
 
 [dependencies]
+memchr.workspace = true
 quick-xml.workspace = true
 serde.workspace = true
 # `smallvec` backs the typed model's index-preserving per-body collections

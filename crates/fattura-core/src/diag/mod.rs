@@ -31,6 +31,6 @@ pub use code::{ParseSdiCodeError, SdiCode};
 pub use finding::Finding;
 pub use level::Level;
 pub use path::{ElementPath, Segment};
-pub use report::{LevelSummary, NotChecked, Report, ReportBuilder};
+pub use report::{BodySummary, LevelSummary, LottoSummary, NotChecked, Report, ReportBuilder};
 pub use rule::RuleId;
 pub use severity::{Severity, SeverityMode, SeverityProfile};

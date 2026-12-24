@@ -15,3 +15,7 @@ vendoring with checksums and an explicit redistribution decision (PLAN §10 R5).
 
 Do not edit these files to fit an implementation: a fixture change is a contract
 decision and must be reviewed with the test that consumes it.
+
+The `encoding/` subfolder (E2.5, 2026-12-24) holds the same synthetic invoice
+encoded as UTF-8 (with and without BOM), UTF-16LE/BE (with and without BOM) and
+windows-1252, plus declaration-mismatch fixtures. See `encoding/README.md`.

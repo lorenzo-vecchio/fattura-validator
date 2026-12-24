@@ -5,9 +5,10 @@ Rust. Validates the file, the XML, the XSD conformance, and the SdI content rule
 can be checked without any network access — then states clearly what it could **not**
 check.
 
-> **Status: M2 (E2 — XML ingestion and typed model) in progress.** The E1 foundation is
-> complete; the streaming, namespace-agnostic XML reader (E2.1) now lands under
-> milestone M2. The implementation plan and the research it is based on live in
+> **Status: M2 (E2 — XML ingestion and typed model) implemented through E2.5.** The E1
+> foundation is complete; the streaming, namespace-agnostic XML reader (E2.1), typed
+> FPA12/FPR12 and FSM10 models (E2.2–E2.3), multi-body lotto (E2.4) and encoding/XML
+> robustness (E2.5) now land under milestone M2. The implementation plan and the research it is based on live in
 > [`.planning/`](.planning/). Work is tracked in the
 > [issue tracker](https://github.com/lorenzo-vecchio/fattura-validator/issues).
 
@@ -34,6 +35,8 @@ milestones).
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog history, including the M1 foundation work. |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records: pure Rust, static schema codegen, layered report. |
 | [`docs/release-policy.md`](docs/release-policy.md) | SemVer for the crate and JSON contract, MSRV, deprecations, release checklist and `[?]` policy. |
+| [`docs/lotto-scoping.md`](docs/lotto-scoping.md) | Multi-body *lotto* semantics, file-versus-body rule scoping and report totals. |
+| [`docs/xml-robustness.md`](docs/xml-robustness.md) | L1 encodings (UTF-8/BOM, UTF-16, windows-1252), declaration checks, whitespace facets and resource guards. |
 | [`.planning/PLAN.md`](.planning/PLAN.md) | The implementation plan: scope, architecture, work breakdown, risks and open questions. |
 
 Issue forms and the pull-request checklist live in

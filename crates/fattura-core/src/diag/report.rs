@@ -55,6 +55,51 @@ impl fmt::Display for LevelSummary {
     }
 }
 
+/// Finding total for one `FatturaElettronicaBody` in a lotto report.
+///
+/// Bodies are identified by their 1-based position in document order
+/// (`P1 §6`, `PLAN §4`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BodySummary {
+    /// 1-based `FatturaElettronicaBody` position.
+    pub index: usize,
+    /// Number of findings whose element path is rooted at this body.
+    pub findings: usize,
+}
+
+/// Multi-body lotto totals exposed by a [`Report`].
+///
+/// The summary is present when the report builder was told how many bodies
+/// the document contains ([`ReportBuilder::set_body_count`]). It is an
+/// additive optional field within schema version `1`
+/// ([`docs/release-policy.md`](../../docs/release-policy.md)); callers that
+/// never set the body count keep the previous JSON shape.
+///
+/// `file_findings` counts findings outside any known body, including file- and
+/// header-scoped rules, paths with an unindexed `Body` segment, and paths whose
+/// body index is outside `1..=bodies`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LottoSummary {
+    /// Number of `FatturaElettronicaBody` elements in the document.
+    pub bodies: usize,
+    /// One entry per body, in document order, including bodies with zero
+    /// findings.
+    pub per_body: Vec<BodySummary>,
+    /// Findings that do not belong to any known body.
+    pub file_findings: usize,
+}
+
+impl LottoSummary {
+    /// Returns the finding count recorded for the 1-based body `index`.
+    ///
+    /// Returns `None` when `index` is zero or outside the document's bodies.
+    #[must_use]
+    pub fn findings_for(&self, index: usize) -> Option<usize> {
+        let offset = index.checked_sub(1)?;
+        self.per_body.get(offset).map(|body| body.findings)
+    }
+}
+
 /// A check that the offline validator did not perform.
 ///
 /// Every entry names the official code when one exists and states the reason the
@@ -96,6 +141,10 @@ pub struct Report {
     pub findings: Vec<Finding>,
     /// Checks that could not be performed offline, deterministically sorted.
     pub not_checked: Vec<NotChecked>,
+    /// Per-body totals when the document body count was supplied to the
+    /// builder; omitted from JSON otherwise (additive optional field).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lotto: Option<LottoSummary>,
 }
 
 impl Report {
@@ -143,6 +192,7 @@ pub struct ReportBuilder {
     findings: Vec<Finding>,
     not_checked: Vec<NotChecked>,
     checked_levels: BTreeSet<Level>,
+    body_count: Option<usize>,
 }
 
 impl ReportBuilder {
@@ -160,6 +210,7 @@ impl ReportBuilder {
             findings: Vec::new(),
             not_checked: Vec::new(),
             checked_levels: BTreeSet::new(),
+            body_count: None,
         }
     }
 
@@ -191,6 +242,20 @@ impl ReportBuilder {
     /// Records a layer as evaluated even when it produced no findings.
     pub fn mark_checked(&mut self, level: Level) -> &mut Self {
         self.checked_levels.insert(level);
+        self
+    }
+
+    /// Records the document's `FatturaElettronicaBody` count so [`build`]
+    /// produces [`Report::lotto`] with one entry per body.
+    ///
+    /// Calling it again replaces the previous count. Findings are attributed
+    /// to bodies by [`ElementPath::body_index`]; paths outside any known body
+    /// contribute to [`LottoSummary::file_findings`].
+    ///
+    /// [`build`]: Self::build
+    /// [`ElementPath::body_index`]: crate::diag::ElementPath::body_index
+    pub fn set_body_count(&mut self, bodies: usize) -> &mut Self {
+        self.body_count = Some(bodies);
         self
     }
 
@@ -234,12 +299,52 @@ impl ReportBuilder {
             })
             .collect();
 
+        let lotto = self
+            .body_count
+            .map(|bodies| summarize_lotto(bodies, &self.findings));
+
         Report {
             schema_version: REPORT_SCHEMA_VERSION,
             levels,
             findings: self.findings,
             not_checked: self.not_checked,
+            lotto,
         }
+    }
+}
+
+/// Counts findings per body for a report with the given body count.
+///
+/// A finding counts for body `n` only when its path starts with an indexed
+/// `Body[n]` segment in `1..=bodies`; everything else counts as file-scoped.
+fn summarize_lotto(bodies: usize, findings: &[Finding]) -> LottoSummary {
+    let mut counts = vec![0usize; bodies];
+    let mut file_findings = 0usize;
+
+    for finding in findings {
+        let offset = finding
+            .path
+            .body_index()
+            .and_then(|index| index.checked_sub(1));
+        match offset.and_then(|offset| counts.get_mut(offset)) {
+            Some(count) => *count = count.saturating_add(1),
+            None => file_findings = file_findings.saturating_add(1),
+        }
+    }
+
+    let per_body = counts
+        .into_iter()
+        .enumerate()
+        .map(|(offset, findings)| BodySummary {
+            index: offset.saturating_add(1),
+            findings,
+        })
+        .collect();
+
+    LottoSummary {
+        bodies,
+        per_body,
+        file_findings,
     }
 }
 
@@ -675,6 +780,137 @@ mod tests {
             serde_json::to_string(&forward).unwrap(),
             serde_json::to_string(&backward).unwrap()
         );
+    }
+
+    #[test]
+    fn builder_lotto_summary_counts_bodies_and_file_findings() {
+        let mut builder = Report::builder();
+        builder.set_body_count(3).set_body_count(3);
+        builder
+            .push(finding(
+                "ade.00001",
+                Some(SdiCode::INVALID_FILE_NAME),
+                Severity::Error,
+                Level::L0,
+                ElementPath::root().with_name("File").with_name("Nome"),
+                "file name",
+                None,
+            ))
+            .push(finding(
+                "ade.00421",
+                Some(SdiCode::WRONG_VAT_AMOUNT),
+                Severity::Error,
+                Level::L3,
+                ElementPath::for_body(2),
+                "body two",
+                None,
+            ))
+            .push(finding(
+                "ade.00423",
+                Some(SdiCode::WRONG_LINE_TOTAL),
+                Severity::Error,
+                Level::L3,
+                ElementPath::for_body(4),
+                "out of range",
+                None,
+            ))
+            .push(finding(
+                "rec.e1",
+                None,
+                Severity::Info,
+                Level::L3,
+                ElementPath::root().with_name("Body"),
+                "unindexed body",
+                None,
+            ));
+
+        let report = builder.build();
+        let lotto = report.lotto.as_ref().expect("lotto summary");
+        assert_eq!(lotto.bodies, 3);
+        assert_eq!(
+            lotto.per_body,
+            vec![
+                super::BodySummary {
+                    index: 1,
+                    findings: 0
+                },
+                super::BodySummary {
+                    index: 2,
+                    findings: 1
+                },
+                super::BodySummary {
+                    index: 3,
+                    findings: 0
+                },
+            ]
+        );
+        assert_eq!(lotto.file_findings, 3);
+        assert_eq!(lotto.findings_for(1), Some(0));
+        assert_eq!(lotto.findings_for(2), Some(1));
+        assert_eq!(lotto.findings_for(0), None);
+        assert_eq!(lotto.findings_for(4), None);
+    }
+
+    #[test]
+    fn builder_without_body_count_omits_lotto_summary() {
+        let report = Report::builder().build();
+        assert!(report.lotto.is_none());
+        assert!(!serde_json::to_string(&report).unwrap().contains("lotto"));
+    }
+
+    #[test]
+    fn builder_lotto_summary_handles_zero_and_one_body_boundaries() {
+        let mut empty = Report::builder();
+        empty.set_body_count(0);
+        empty.push(finding(
+            "ade.00001",
+            Some(SdiCode::INVALID_FILE_NAME),
+            Severity::Error,
+            Level::L0,
+            ElementPath::root().with_name("File").with_name("Nome"),
+            "file name",
+            None,
+        ));
+        let report = empty.build();
+        let lotto = report.lotto.as_ref().expect("lotto summary");
+        assert_eq!(lotto.bodies, 0);
+        assert_eq!(lotto.per_body.len(), 0);
+        assert_eq!(lotto.file_findings, 1);
+        assert_eq!(lotto.findings_for(1), None);
+
+        let mut single = Report::builder();
+        single.set_body_count(1);
+        single.push(finding(
+            "ade.00421",
+            Some(SdiCode::WRONG_VAT_AMOUNT),
+            Severity::Error,
+            Level::L3,
+            ElementPath::for_body(1),
+            "body one",
+            None,
+        ));
+        single.push(finding(
+            "ade.00421",
+            Some(SdiCode::WRONG_VAT_AMOUNT),
+            Severity::Error,
+            Level::L3,
+            ElementPath::for_body(2),
+            "body two out of range",
+            None,
+        ));
+        let report = single.build();
+        let lotto = report.lotto.as_ref().expect("lotto summary");
+        assert_eq!(lotto.bodies, 1);
+        assert_eq!(
+            lotto.per_body,
+            vec![super::BodySummary {
+                index: 1,
+                findings: 1
+            }]
+        );
+        assert_eq!(lotto.file_findings, 1);
+        assert_eq!(lotto.findings_for(1), Some(1));
+        assert_eq!(lotto.findings_for(2), None);
     }
 
     #[test]

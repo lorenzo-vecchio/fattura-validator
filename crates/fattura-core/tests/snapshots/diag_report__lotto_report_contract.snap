@@ -1,0 +1,93 @@
+---
+source: crates/fattura-core/tests/diag_report.rs
+assertion_line: 212
+expression: report
+---
+{
+  "schema_version": "1",
+  "levels": {
+    "L0": {
+      "state": "findings",
+      "count": 1
+    },
+    "L3": {
+      "state": "findings",
+      "count": 5
+    }
+  },
+  "findings": [
+    {
+      "rule": "ade.00421",
+      "code": "00421",
+      "severity": "error",
+      "level": "L3",
+      "path": "Body[2]/DatiBeniServizi/DatiRiepilogo[1]/Imposta",
+      "message": "body two VAT mismatch",
+      "hint": null
+    },
+    {
+      "rule": "ade.00423",
+      "code": "00423",
+      "severity": "error",
+      "level": "L3",
+      "path": "Body[2]/DatiBeniServizi/DettaglioLinee[2]/PrezzoTotale",
+      "message": "body two line mismatch",
+      "hint": null
+    },
+    {
+      "rule": "ade.00444",
+      "code": "00444",
+      "severity": "error",
+      "level": "L3",
+      "path": "Body[3]/DatiBeniServizi/DatiRiepilogo",
+      "message": "body three nature mismatch",
+      "hint": null
+    },
+    {
+      "rule": "ade.00421",
+      "code": "00421",
+      "severity": "error",
+      "level": "L3",
+      "path": "Body[9]",
+      "message": "out-of-range body index stays file-scoped",
+      "hint": null
+    },
+    {
+      "rule": "ade.00001",
+      "code": "00001",
+      "severity": "error",
+      "level": "L0",
+      "path": "File/Nome",
+      "message": "file name does not match the required shape",
+      "hint": null
+    },
+    {
+      "rule": "ade.00427",
+      "code": "00427",
+      "severity": "error",
+      "level": "L3",
+      "path": "Header/DatiTrasmissione/CodiceDestinatario",
+      "message": "header finding runs once for the file",
+      "hint": null
+    }
+  ],
+  "not_checked": [],
+  "lotto": {
+    "bodies": 3,
+    "per_body": [
+      {
+        "index": 1,
+        "findings": 0
+      },
+      {
+        "index": 2,
+        "findings": 2
+      },
+      {
+        "index": 3,
+        "findings": 1
+      }
+    ],
+    "file_findings": 3
+  }
+}
